@@ -1,0 +1,70 @@
+-- Create these measures in Power BI after loading the relevant tables.
+-- Adjust table/column names if Power BI imports different names.
+
+Total Sales Value =
+SUMX ( sales, sales[quantity] * sales[unit_price] )
+
+Units Sold =
+SUM ( sales[quantity] )
+
+Purchase Spend =
+SUMX (
+    purchase_order_items,
+    purchase_order_items[ordered_quantity] * purchase_order_items[unit_price]
+)
+
+Inventory Units =
+SUM ( inventory[quantity] )
+
+Inventory Value =
+SUMX (
+    inventory,
+    inventory[quantity] * RELATED ( products[unit_cost] )
+)
+
+Purchase Orders =
+DISTINCTCOUNT ( purchase_orders[po_id] )
+
+Completed Purchase Orders =
+CALCULATE (
+    DISTINCTCOUNT ( purchase_orders[po_id] ),
+    purchase_orders[status] = "Completed"
+)
+
+Open Purchase Orders =
+CALCULATE (
+    DISTINCTCOUNT ( purchase_orders[po_id] ),
+    purchase_orders[status] IN { "Ordered", "Partially Received" }
+)
+
+Stockout Positions =
+CALCULATE (
+    COUNTROWS ( inventory ),
+    inventory[quantity] = 0
+)
+
+Low Stock Positions =
+COUNTROWS (
+    FILTER (
+        inventory,
+        inventory[quantity] <= RELATED ( products[reorder_point] )
+    )
+)
+
+On-Time Completed PO Rate =
+DIVIDE (
+    CALCULATE (
+        DISTINCTCOUNT ( purchase_orders[po_id] ),
+        FILTER (
+            purchase_orders,
+            purchase_orders[status] = "Completed"
+                && NOT ISBLANK ( purchase_orders[received_date] )
+                && purchase_orders[received_date] <= purchase_orders[expected_date]
+        )
+    ),
+    [Completed Purchase Orders],
+    0
+)
+
+On-Time Completed PO Rate % =
+[On-Time Completed PO Rate] * 100
